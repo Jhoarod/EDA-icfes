@@ -1,0 +1,8 @@
+"0","icfes_limpio <- icfes_limpio %>%"
+"0","  mutate("
+"0","    ESTU_GENERO = case_when("
+"0","      ESTU_GENERO %in% c(""F"", ""FEM"", ""FEMENINO"") ~ ""FEMENINO"","
+"0","      ESTU_GENERO %in% c(""M"", ""MAS"", ""MASCULINO"") ~ ""MASCULINO"","
+"0","      TRUE ~ ESTU_GENERO"
+"0","    )"
+"0","  )"

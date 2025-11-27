@@ -1,0 +1,3 @@
+"0","# Eliminar columnas con más del 50% de valores faltantes"
+"0","icfes_limpio4 <- icfes[, colMeans(is.na(icfes)) < 0.1]"
+"0",""

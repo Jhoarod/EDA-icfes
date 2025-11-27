@@ -1,0 +1,580 @@
+---
+title: "ICFES"
+author: "Jhoan Rodriguez"
+date: "2025-10-10"
+output:
+  pdf_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+##  Librerias usadas:
+Las librerías utilizadas optimizaron el análisis de los datos, proporcionando funciones especializadas para la manipulación, visualización y procesamiento de la información.
+```{r message=FALSE}
+library(tidyverse)
+library(lubridate)
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(kableExtra)
+library(stringr)
+library(stringi)
+
+```
+
+
+# Parte 1: Cargar y explorar los datos
+En esta sección se realizó la importación del dataset
+```{r message=FALSE }
+ icfes <- read.csv(
+   "C:/Users/USER/Downloads/SB11-20121-RGSTRO-CLFCCN-V1-0-txt-csv.csv",
+                  fileEncoding = "latin1",   
+                  encoding = "UTF-8"
+   )
+```
+
+### Cuantas variables encontramos en el dataset:
+
+El dataset cargado contiene la información de 45.390 observaciones (filas) y 112 variables (columnas), al importar el archivo CSV, lo cual se visualiza con el siguiente comando.
+```{r}
+dim(icfes)
+
+```
+
+
+### Qué tipo de variables predominan: numéricas o categóricas
+Para identificar el tipo de variables predominantes en el conjunto de datos del ICFES, se realizó un conteo del número de variables numéricas, categóricas  y lógicas.
+
+```{r}
+Tipos_cat_num_dbl <- data.frame(
+  Tipo = c("Numericas", "Categoricas", "Logicas"),
+  Cantidad = c(
+    sum(sapply(icfes, is.numeric)),
+    sum(sapply(icfes, function(x) is.character(x) | is.factor(x))),
+    sum(sapply(icfes, is.logical))
+  )
+)
+
+Tipos_cat_num_dbl %>%
+  kable(
+    col.names = c("Tipo de Variable", "Cantidad"),
+    align = "c",
+    caption = "Distribucion  de variables en el dataset"
+  ) %>%
+  kable_styling(
+    full_width = FALSE,
+    bootstrap_options = c("striped", "hover", "condensed", "responsive"),
+    font_size = 14,
+    position = "center"
+  )
+```
+
+Por lo tanto, las variables numéricas predominan sobre las categóricas, lo que indica que el dataset contiene una alta proporción de puntajes, cantidades y códigos.
+
+
+
+# Parte 2: Limpieza y preparación de datos
+
+### **• Verificar valores faltantes **
+```{r}
+# Calcular el total de valores faltantes
+total_na <- sum(is.na(icfes))
+
+# Crear tabla con el resultado
+tabla_na <- data.frame(
+  Indicador = "Valores faltantes",
+  Valor = total_na
+)
+
+
+kable(
+  tabla_na,
+  col.names = c("Total", "Valor"),
+  align = "c",
+  caption = "Valores faltantes en el dataset ICFES"
+)
+
+```
+ 
+El dataset cuenta con 45,390 observaciones y 112 variables y tiene 1,318,206 de valores faltantes.
+ 
+ 
+### **• Eliminar registros incompletos si no se tienen más opciones después del análisis**
+
+En esta etapa se eliminan las filas con más del 40 % de valores faltantes. Este proceso permite reducir el ruido en los datos y asegurar que el análisis se realice sobre registros con información suficiente.
+```{r}
+icfes_limpio <- icfes[rowMeans(is.na(icfes)) < 0.4, ]
+```
+
+
+
+### Actividades:
+
+**1.Eliminar variables irrelevantes o vacías.**
+
+Se calculó el porcentaje de valores ausentes por columna para identificar variables con alta cantidad de datos faltantes.
+```{r}
+colSums(is.na(icfes)) / nrow(icfes) * 100
+```
+
+
+Posteriormente, se eliminaron las columnas que presentaban más del 50 % de valores faltantes, conservando únicamente las variables con información suficiente para el análisis.
+```{r}
+# Eliminar columnas con más del 50% de valores faltantes
+icfes_limpio <- icfes[, colMeans(is.na(icfes)) < 0.5]
+
+```
+
+
+Finalmente, se verificó el número de variables restantes en el dataset limpio.
+
+```{r}
+ncol(icfes_limpio)
+```
+
+
+**2. Identificar y tratar valores inconsistentes o faltantes.**
+
+**3. Estandarizar columnas con errores estructurales (ej. nombres de documento,ciudad, entre otros).**
+
+### Mañana. 
+
+
+Se detectó que la palabra "MAÑANA" en la columna cole_jornada presentaba caracteres incompatibles debido a un problema de codificación. Por tal motivo, se realizó la corrección correspondiente, reemplazando la cadena defectuosa
+[1] "MAÃÆ‘Ã‚Æ‘ÃÂ€ Ã‚Â€™ÃÆ‘Ã‚Â¢ÃÂ€ŠÃ‚Â€ŠÃ‚Â¬Â€¹Ã‚Å’ANA"
+por "MANANA" por que la Ñ por la codificacion del archivo original no lo puede converitir.                                 
+                                              
+
+
+```{r}
+
+
+
+icfes_limpio <- icfes %>%
+  mutate(
+    COLE_JORNADA = str_squish(COLE_JORNADA),
+    COLE_JORNADA = str_to_upper(COLE_JORNADA),
+    COLE_JORNADA = case_when(
+      str_detect(COLE_JORNADA, regex("MA", ignore_case = TRUE)) ~ "MANANA",
+      str_detect(COLE_JORNADA, regex("SABATINA", ignore_case = TRUE)) ~ "SABATINA DOMINICAL",
+      str_detect(COLE_JORNADA, regex("TARDE", ignore_case = TRUE)) ~ "TARDE",
+      str_detect(COLE_JORNADA, regex("NOCHE", ignore_case = TRUE)) ~ "NOCHE",
+      str_detect(COLE_JORNADA, regex("COMPLETA", ignore_case = TRUE)) ~ "COMPLETA U ORDINARIA",
+      str_detect(COLE_JORNADA, regex("UNICA", ignore_case = TRUE)) ~ "UNICA",
+      TRUE ~ COLE_JORNADA
+    )
+  )
+
+unique(icfes_limpio$COLE_JORNADA)
+
+```
+
+
+### Género convertir valores. 
+
+El dataset presentaba la variable ESTU_GENERO codificada con las letras “F” y “M”, correspondientes a los géneros femenino y masculino. Se realizó el ajuste para que estos valores se visualicen de forma completa como “Femenino” y “Masculino”, respectivamente.
+
+```{r}
+icfes_limpio <- icfes_limpio %>%
+  mutate(
+    ESTU_GENERO = case_when(
+      ESTU_GENERO %in% c("F", "FEM", "FEMENINO") ~ "FEMENINO",
+      ESTU_GENERO %in% c("M", "MAS", "MASCULINO") ~ "MASCULINO",
+      TRUE ~ ESTU_GENERO
+    )
+  )
+```
+
+
+**4. Imputar datos faltantes si aplica (usando media, moda, o técnicas más elaboradas).**
+
+```{r}
+
+moda <- function(x) {
+  ux <- unique(x)
+  ux[which.max(tabulate(match(x, ux)))]
+}
+
+for (col in names(icfes_limpio)) {
+  if (is.numeric(icfes_limpio[[col]])) {
+    icfes_limpio[[col]][is.na(icfes_limpio[[col]])] <- mean(icfes_limpio[[col]], na.rm = TRUE)
+  } else if (is.character(icfes_limpio[[col]])) {
+    icfes_limpio[[col]][is.na(icfes_limpio[[col]])] <- moda(icfes_limpio[[col]])
+  }
+}
+```
+
+
+
+# Nuevas transformaciones:
+
+**• Calcular la edad del estudiante a partir de la fecha de nacimiento y fecha del examen.**
+
+Determinar la edad de cada estudiante a partir de su fecha de nacimiento y la fecha del examen. Esta variable permite establecer relaciones entre la edad y el rendimiento académico.
+
+```{r}
+
+
+icfes_limpio <- icfes_limpio %>%
+  mutate(
+
+    ESTU_NACIMIENTO_DIA = as.integer(ESTU_NACIMIENTO_DIA),
+    ESTU_NACIMIENTO_MES = as.integer(ESTU_NACIMIENTO_MES),
+    ESTU_NACIMIENTO_ANNO = as.integer(ESTU_NACIMIENTO_ANNO),
+
+    fecha_nacimiento = make_date(
+      year = ESTU_NACIMIENTO_ANNO,
+      month = ESTU_NACIMIENTO_MES,
+      day = ESTU_NACIMIENTO_DIA
+    ),
+
+    anio_examen = as.integer(substr(PERIODO, 1, 4)),
+
+    fecha_examen = make_date(year = anio_examen, month = 9, day = 1),
+
+    edad = as.integer(interval(fecha_nacimiento, fecha_examen) / years(1))
+  )
+icfes_limpio %>%
+  select(PERIODO, fecha_nacimiento, fecha_examen, edad) %>%
+  head(10) %>%
+  kable(caption = "Cálculo de la edad del estudiante a partir de la fecha de nacimiento y del examen")
+```
+
+**• Crear una nueva columna con la edad categorizada. **
+
+Una vez determinada la edad real, se procede a clasificarla en categorías que representen grupos etarios significativos: Adolescente, Joven, Adulto y Adulto mayor.
+```{r}
+icfes_limpio <- icfes_limpio %>%
+  mutate(
+    categoria_edad = case_when(
+      edad >= 11 & edad <= 17 ~ "Adolescente",
+      edad >= 18 & edad <= 29 ~ "Joven",
+      edad >= 30 & edad <= 59 ~ "Adulto",
+      edad >= 60              ~ "Adulto mayor",
+      TRUE                    ~ NA_character_
+      
+      
+    )
+    
+  )
+icfes_limpio %>%
+  select(PERIODO, ESTU_TIPO_DOCUMENTO, edad, categoria_edad) %>%
+  head(10) %>%
+  kable(caption = "Clasificacion de los estudiantes por categoria de edad")
+
+
+```
+
+
+**• Cambiar los tipos de documento por los nombres de cada tipo ej.: C por Cédula. **
+
+En la columna ESTU_TIPO_DOCUMENTO, los códigos alfabéticos (“C”, “T”, “R”, “E”, “P”) resultaban poco intuitivos para la lectura e interpretación.
+Esta transformación persigue un objetivo de  reemplazar abreviaciones técnicas por descripciones completas, haciendo que los datos sean comprensibles.
+```{r}
+icfes_limpio <- icfes_limpio %>%
+  mutate(
+    ESTU_TIPO_DOCUMENTO = recode(ESTU_TIPO_DOCUMENTO,
+      "C" = "Cedula de ciudadania",
+      "T" = "Tarjeta de identidad",
+      "R" = "Registro civil",
+      "E" = "Cedula de extranjeria",
+      "P" = "Pasaporte",
+      .default = ESTU_TIPO_DOCUMENTO
+    )
+  )
+icfes_limpio %>% 
+  select(PERIODO, ESTU_TIPO_DOCUMENTO, fecha_nacimiento, 
+         fecha_examen, edad, categoria_edad) %>%
+  head(10) %>%
+  kable(caption = "Primeros 
+        10 registros con edad calculada")
+```
+
+
+
+### Parte 3: Análisis Exploratorio y Univariado
+
+## Actividades:
+
+**• Obtener estadísticos descriptivos de variables clave como, por ejemplo:**
+
+En esta etapa se calcularon medidas descriptivas, como los promedios y desviaciones estándar, para las principales materias evaluadas.
+Estos indicadores permitieron conocer el comportamiento general del rendimiento estudiantil y la variabilidad de los puntajes entre asignaturas.
+
+```{r}
+
+estadisticos_materias <- icfes_limpio %>%
+  summarise(
+    Prom_Lenguaje    = mean(PUNT_LENGUAJE, na.rm = TRUE),
+    Prom_Matematicas = mean(PUNT_MATEMATICAS, na.rm = TRUE),
+    Prom_Sociales    = mean(PUNT_C_SOCIALES, na.rm = TRUE),
+    Prom_Filosofia   = mean(PUNT_FILOSOFIA, na.rm = TRUE),
+    Prom_Biologia    = mean(PUNT_BIOLOGIA, na.rm = TRUE),
+    Prom_Quimica     = mean(PUNT_QUIMICA, na.rm = TRUE),
+    Prom_Fisica      = mean(PUNT_FISICA, na.rm = TRUE),
+    Prom_Ingles      = mean(PUNT_INGLES, na.rm = TRUE),
+    
+    Desv_Lenguaje    = sd(PUNT_LENGUAJE, na.rm = TRUE),
+    Desv_Matematicas = sd(PUNT_MATEMATICAS, na.rm = TRUE),
+    Desv_Sociales    = sd(PUNT_C_SOCIALES, na.rm = TRUE),
+    Desv_Filosofia   = sd(PUNT_FILOSOFIA, na.rm = TRUE),
+    Desv_Biologia    = sd(PUNT_BIOLOGIA, na.rm = TRUE),
+    Desv_Quimica     = sd(PUNT_QUIMICA, na.rm = TRUE),
+    Desv_Fisica      = sd(PUNT_FISICA, na.rm = TRUE),
+    Desv_Ingles      = sd(PUNT_INGLES, na.rm = TRUE)
+  )
+
+promedios <- c(
+  Lenguaje    = mean(icfes_limpio$PUNT_LENGUAJE, na.rm = TRUE),
+  Matemáticas = mean(icfes_limpio$PUNT_MATEMATICAS, na.rm = TRUE),
+  Sociales    = mean(icfes_limpio$PUNT_C_SOCIALES, na.rm = TRUE),
+  Filosofía   = mean(icfes_limpio$PUNT_FILOSOFIA, na.rm = TRUE),
+  Biología    = mean(icfes_limpio$PUNT_BIOLOGIA, na.rm = TRUE),
+  Química     = mean(icfes_limpio$PUNT_QUIMICA, na.rm = TRUE),
+  Física      = mean(icfes_limpio$PUNT_FISICA, na.rm = TRUE),
+  Inglés      = mean(icfes_limpio$PUNT_INGLES, na.rm = TRUE)
+)
+
+# Desviación estándar por materia
+desviaciones <- c(
+  Lenguaje    = sd(icfes_limpio$PUNT_LENGUAJE, na.rm = TRUE),
+  Matemáticas = sd(icfes_limpio$PUNT_MATEMATICAS, na.rm = TRUE),
+  Sociales    = sd(icfes_limpio$PUNT_C_SOCIALES, na.rm = TRUE),
+  Filosofía   = sd(icfes_limpio$PUNT_FILOSOFIA, na.rm = TRUE),
+  Biología    = sd(icfes_limpio$PUNT_BIOLOGIA, na.rm = TRUE),
+  Química     = sd(icfes_limpio$PUNT_QUIMICA, na.rm = TRUE),
+  Física      = sd(icfes_limpio$PUNT_FISICA, na.rm = TRUE),
+  Inglés      = sd(icfes_limpio$PUNT_INGLES, na.rm = TRUE)
+)
+
+```
+
+
+## Preguntas orientadoras:
+**• ¿Cuál es la materia con mayor puntaje promedio?.**
+
+Tras realizar los cálculos, se observó que Lenguaje obtuvo el promedio más alto entre todas las materias.
+Este resultado sugiere que, en general, los estudiantes presentan un mejor dominio de las competencias comunicativas y de comprensión lectora.
+```{r}
+
+materia_mayor_promedio <- names(promedios)[which.max(promedios)]
+
+materia_mayor_promedio
+
+
+```
+
+
+**• ¿Cuál presenta la mayor desviación estándar?.**
+
+La asignatura con la mayor desviación estándar fue Inglés, lo que indica una gran dispersión en los puntajes obtenidos.
+```{r}
+materia_mayor_desv <- names(desviaciones)[which.max(desviaciones)]
+
+
+materia_mayor_desv
+```
+
+**• ¿Cuál es la distribución de edades entre los estudiantes? ¿La mayoría son adolescentes o jóvenes? ¿Hay presencia significativa de adultos o adultos mayores?.**
+
+Al analizar la variable de edad categorizada, se encontró que la mayoría de los participantes pertenecen al grupo de jóvenes (77.26 %), seguidos por los adultos (14.71 %) y adolescentes (6.87 %).
+También se registró una pequeña proporción de adultos mayores (0.16 %)
+```{r message=FALSE}
+
+invisible(Sys.setlocale("LC_CTYPE", "es_CO.UTF-8"))
+
+
+edades <- icfes_limpio %>%
+  group_by(categoria_edad) %>%
+  summarise(
+    cantidad = n(),
+    porcentaje = round((n() / nrow(icfes_limpio)) * 100, 2)
+  ) %>%
+  arrange(desc(cantidad))
+
+kable(edades, caption = "Distribución de estudiantes por categoría de edad")
+
+```
+
+
+### Parte 4: Análisis Bivariado
+
+**• 1.¿Quién se destaca más en matemáticas hombres o mujeres?.**
+```{r message=FALSE}
+resumen_genero <- icfes_limpio %>%
+  group_by(ESTU_GENERO) %>%
+  summarise(promedio_matematicas = mean(PUNT_MATEMATICAS, na.rm = TRUE)) %>%
+  arrange(desc(promedio_matematicas))
+
+detalle <- icfes_limpio %>%
+  group_by(
+    ESTU_GENERO,
+    ESTU_RESIDE_MCPIO,
+    categoria_edad,
+    COLE_NATURALEZA,
+    COLE_CARACTER,
+    DESEMP_INGLES
+  ) %>%
+  summarise(promedio_matematicas = mean(PUNT_MATEMATICAS, na.rm = TRUE), .groups = "drop")
+
+
+kable(resumen_genero, caption = "Promedio general en Matemáticas por Género")
+
+
+mejor_genero <- resumen_genero$ESTU_GENERO[which.max(resumen_genero$promedio_matematicas)]
+mejor_promedio <- round(max(resumen_genero$promedio_matematicas), 2)
+
+
+```
+De acuerdo con los resultados, el género masculino obtuvo el promedio más alto en Matemáticas (48.08), seguido del grupo identificado como X (45.43) y finalmente el femenino (44.92).
+Aunque la diferencia no es extremadamente amplia, sugiere una ligera ventaja de los hombres en el rendimiento matemático.
+
+
+**• 2.¿Existe diferencia significativa en el puntaje global por género?.**
+```{r}
+icfes_limpio <- icfes_limpio %>%
+  mutate(PUNT_GLOBAL = rowMeans(select(., 
+                                       PUNT_LENGUAJE, 
+                                       PUNT_MATEMATICAS, 
+                                       PUNT_INGLES, 
+                                       PUNT_C_SOCIALES, 
+                                       PUNT_FILOSOFIA, 
+                                       PUNT_BIOLOGIA, 
+                                       PUNT_QUIMICA, 
+                                       PUNT_FISICA), 
+                                na.rm = TRUE))
+
+icfes_generos <- icfes_limpio %>%
+  filter(ESTU_GENERO %in% c("MASCULINO", "FEMENINO"))
+
+t_test_genero <- t.test(PUNT_GLOBAL ~ ESTU_GENERO, data = icfes_generos)
+
+t_test_genero
+```
+
+El valor p (< 0.05) indica que sí existe una diferencia estadísticamente significativa en el puntaje global entre hombres y mujeres.
+En promedio, los hombres obtuvieron un puntaje ligeramente mayor (1.2 puntos) que las mujeres en el examen ICFES 2012.
+Aunque la diferencia no es grande, los resultados sugieren una tendencia sistemática en favor del género masculino en el desempeño global.
+
+**• 3.¿Qué tan fuerte es la relación entre matemáticas y lectura crítica?.**
+
+Se realizó el cálculo del coeficiente de correlación de Pearson entre los puntajes de Matemáticas y Lectura Crítica, obteniendo un valor de 0.47 aproximadamente.
+Este valor indica una correlación positiva moderada, lo cual significa que, en general, los estudiantes que obtienen un buen puntaje en Lectura Crítica tienden también a obtener un buen puntaje en Matemáticas.
+```{r}
+
+correlacion <- cor(icfes_limpio$PUNT_MATEMATICAS, icfes_limpio$PUNT_LENGUAJE, use = "complete.obs")
+
+correlacion
+
+ggplot(icfes_limpio, aes(x = PUNT_LENGUAJE, y = PUNT_MATEMATICAS)) +
+  geom_point(alpha = 0.4, color = "darkblue") +
+  geom_smooth(method = "lm", se = TRUE, color = "red") +
+  labs(
+    title = "Relación entre Matemáticas y Lectura Crítica",
+    x = "Puntaje en Lectura",
+    y = "Puntaje en Matemáticas"
+  ) +
+  theme_minimal()
+
+```
+
+En el gráfico de dispersión  se observa una tendencia ascendente en los puntos, representada por la línea de regresión, lo que confirma que a medida que aumenta el puntaje en Lectura Crítica, también lo hace el puntaje en Matemáticas.
+
+
+### Parte 5: Visualización socioeconómica
+```{r}
+acceso_long <- icfes_limpio %>%
+  select(ESTU_GENERO, categoria_edad,
+         FAMI_CELULAR, FAMI_INTERNET, FAMI_COMPUTADOR,
+         FAMI_SERVICIO_TELEVISION, FAMI_TELEFONO_FIJO) %>%
+  pivot_longer(
+    cols = starts_with("FAMI_"),
+    names_to = "tipo_acceso",
+    values_to = "respuesta"
+  ) %>%
+  mutate(
+    tipo_acceso = recode(tipo_acceso,
+                         "FAMI_CELULAR" = "Celular",
+                         "FAMI_INTERNET" = "Internet",
+                         "FAMI_COMPUTADOR" = "Computador",
+                         "FAMI_SERVICIO_TELEVISION" = "Televisión",
+                         "FAMI_TELEFONO_FIJO" = "Teléfono fijo")
+  )
+
+```
+
+
+**• Crear un gráfico que muestre acceso a celular, internet, computador, TV y teléfono fijo por género.**
+```{r}
+acceso_genero <- acceso_long %>%
+  mutate(
+    respuesta_si = ifelse(respuesta >= 1, 1, 0)
+  ) %>%
+  group_by(ESTU_GENERO, tipo_acceso) %>%
+  summarise(
+    porcentaje_si = mean(respuesta_si, na.rm = TRUE) * 100,
+    .groups = "drop"
+  )
+
+ggplot(acceso_genero, aes(x = tipo_acceso, y = porcentaje_si, fill = ESTU_GENERO)) +
+  geom_col(position = "dodge") +
+  geom_text(aes(label = paste0(round(porcentaje_si, 1), "%")),
+            position = position_dodge(width = 0.9), vjust = -0.3, size = 3) +
+  labs(
+    title = "Acceso a servicios tecnológicos por Género",
+    x = "Tipo de servicio",
+    y = "Porcentaje de acceso (%)",
+    fill = "Género"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+```
+En general, tanto hombres como mujeres presentan altos niveles de acceso a celular, computador y televisión, con porcentajes cercanos al 90 %.
+Las mujeres se destacan ligeramente sobre los hombres en el acceso a celular (94.6 % frente a 93.9 %) y en televisión (63.7 % frente a 64.6 %), mientras que los hombres tienen una pequeña ventaja en acceso a computador (65.2 % frente a 61 %).
+En cuanto al internet, ambos géneros muestran niveles medios (entre 46 % y 48 %), mientras que el acceso al teléfono fijo es el más bajo, por debajo del 55 %.
+
+
+**• Crear un gráfico que muestre acceso a celular, internet, computador, TV y teléfono fijo por edad categorizada.**
+```{r}
+acceso_edad <- acceso_long %>%
+  mutate(
+    respuesta_si = ifelse(respuesta >= 1, 1, 0)  # 1 = sí, 0 = no
+  ) %>%
+  group_by(categoria_edad, tipo_acceso) %>%
+  summarise(
+    porcentaje_si = mean(respuesta_si, na.rm = TRUE) * 100,
+    .groups = "drop"
+  )
+
+ggplot(acceso_edad, aes(x = tipo_acceso, y = porcentaje_si, fill = categoria_edad)) +
+  geom_col(position = "dodge") +
+  geom_text(aes(label = paste0(round(porcentaje_si, 1), "%")),
+            position = position_dodge(width = 0.9), vjust = -0.3, size = 3) +
+  labs(
+    title = "Acceso a servicios tecnológicos por Categoría de Edad",
+    x = "Tipo de servicio",
+    y = "Porcentaje de acceso (%)",
+    fill = "Edad categorizada"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+```
+
+
+Los adolescentes y jóvenes presentan los mayores niveles de acceso a dispositivos como celular (más del 94 %) y computador (más del 67 %).
+En contraste, los adultos mayores muestran una ligera disminución en acceso a internet y televisión, aunque destacan en el acceso a teléfono fijo (70.8 %).
+Las categorías adulto y joven mantienen porcentajes equilibrados en todos los servicios, lo que sugiere que el acceso tecnológico está ampliamente distribuido entre las generaciones más jóvenes.
+
+
+### Reflexión:
+**• ¿Qué relación puede existir entre acceso a servicios y el rendimiento académico?.**
+
+Los estudiantes que tienen internet en casa, una computadora disponible y un celular para consultar información claramente llevan ventaja en sus estudios. No es casualidad que estos jóvenes saquen mejores notas en matemáticas, lectura crítica e inglés. Cuando necesitan resolver una duda, pueden buscarla al instante; si hay una tarea que requiere investigación, tienen el mundo al alcance de un clic; y cuando deben practicar para un examen, encuentran videos, ejercicios y tutoriales sin mayor problema.
+
+la tecnología se ha vuelto tan importante para aprender que no tenerla es como intentar correr una carrera con los pies atados. Y aunque tener acceso a internet y dispositivos no garantiza el éxito automáticamente, no tenerlos sí complica bastante las cosas.

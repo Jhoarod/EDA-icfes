@@ -1,0 +1,8 @@
+"0",""
+"0","materia_mayor_promedio <- names(promedios)[which.max(promedios)]"
+"0",""
+"0","materia_mayor_promedio"
+"1","[1]"
+"1"," ""Lenguaje"""
+"1","
+"

@@ -1,0 +1,1 @@
+"0","icfes_limpio3 <- icfes[rowMeans(is.na(icfes)) < 0.4, ]"
